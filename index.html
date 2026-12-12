@@ -7,258 +7,88 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-title" content="打卡确认" />
-<title>下班打卡确认</title>
+<meta name="apple-mobile-web-app-title" content="打卡" />
+<title>打卡</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
-  html, body { margin: 0; }
+  html, body { margin: 0; height: 100%; }
   :root {
     color-scheme: light dark;
     --bg: #f3f4f6;
-    --card: #ffffff;
-    --ink: #111827;
-    --muted: #6b7280;
-    --line: #e5e7eb;
     --ok: #16a34a;
+    --ok-deep: #15803d;
     --ok-soft: #dcfce7;
-    --warn: #d97706;
-    --warn-soft: #fef3c7;
-    --danger: #dc2626;
+    --ink: #14532d;
+    --shadow: rgba(22, 163, 74, .30);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0f172a;
-      --card: #1e293b;
-      --ink: #f1f5f9;
-      --muted: #94a3b8;
-      --line: #334155;
-      --ok: #4ade80;
+      --ok: #22c55e;
+      --ok-deep: #16a34a;
       --ok-soft: #14532d;
-      --warn: #fbbf24;
-      --warn-soft: #422006;
-      --danger: #f87171;
+      --ink: #dcfce7;
+      --shadow: rgba(34, 197, 94, .25);
     }
   }
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    display: grid;
+    place-items: center;
+    min-height: 100dvh;
     background: var(--bg);
-    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
     -webkit-font-smoothing: antialiased;
-    padding: 20px 16px 48px;
-    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent;
+    padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+    overflow: hidden;
   }
-  .app { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-  h1 { font-size: 17px; font-weight: 600; margin: 0 0 2px; color: var(--muted); letter-spacing: .02em; }
-  h2 { font-size: 15px; font-weight: 600; margin: 0; }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  #todayCard { transition: background-color .2s, border-color .2s; }
-  #todayCard.is-done { background: var(--ok-soft); border-color: transparent; }
-  #dateLabel { font-size: 15px; font-weight: 600; }
-  .badge {
-    font-size: 13px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 999px;
-    background: var(--warn-soft);
-    color: var(--warn);
-    white-space: nowrap;
-  }
-  .is-done .badge { background: var(--ok); color: #fff; }
-  .hint { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
-  .big-time {
-    margin: 0;
-    font-size: 40px;
-    font-weight: 700;
-    letter-spacing: -.02em;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.1;
-  }
-  .btn {
-    font: inherit;
-    font-size: 16px;
-    font-weight: 600;
-    border-radius: 12px;
-    padding: 14px 16px;
-    border: 1px solid transparent;
-    cursor: pointer;
-    background: var(--card);
-    color: var(--ink);
-    transition: transform .06s, opacity .2s;
-  }
-  .btn:active { transform: scale(.985); }
-  .btn.primary { background: var(--ok); color: #fff; font-size: 17px; padding: 16px; }
-  .btn.ghost { background: transparent; border-color: var(--line); color: var(--ink); font-weight: 500; font-size: 14px; padding: 10px 14px; }
-  .btn.ghost.danger { color: var(--danger); }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .actions[hidden] { display: none; }
-  input[type="time"], input[type="date"] {
-    font: inherit;
-    font-size: 16px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--line);
-    background: var(--card);
-    color: var(--ink);
-    min-width: 0;
-  }
-  .stats { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
-  .list { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; }
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 2px;
-    border-bottom: 1px solid var(--line);
-  }
-  .row:last-child { border-bottom: none; }
-  .row-date { font-size: 14px; flex: 1; color: var(--ink); }
-  .row.today .row-date { font-weight: 700; }
-  .row-state { font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ok); }
-  .row-state.muted { color: var(--muted); font-weight: 400; }
-  .row-btn {
-    font: inherit;
-    font-size: 13px;
-    padding: 6px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-  dialog {
+  .punch {
+    width: min(74vw, 72vh, 340px);
+    aspect-ratio: 1;
+    border-radius: 50%;
     border: none;
-    border-radius: 18px;
-    padding: 20px;
-    background: var(--card);
-    color: var(--ink);
-    max-width: 400px;
-    width: calc(100% - 32px);
-    box-shadow: 0 24px 60px rgba(0,0,0,.28);
-  }
-  dialog::backdrop { background: rgba(15, 23, 42, .45); }
-  dialog form { display: flex; flex-direction: column; gap: 14px; }
-  .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
-  .field input { width: 100%; }
-  .dialog-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  .dialog-actions .btn { flex: 1; min-width: 100px; }
-  .toast {
-    position: fixed;
-    left: 50%;
-    bottom: 24px;
-    transform: translateX(-50%) translateY(12px);
-    background: #111827;
+    font: inherit;
+    font-size: clamp(34px, 11vw, 52px);
+    font-weight: 700;
+    letter-spacing: .04em;
     color: #fff;
-    font-size: 14px;
-    padding: 10px 16px;
-    border-radius: 999px;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .2s, transform .2s;
-    z-index: 20;
+    background: var(--ok);
+    box-shadow: 0 16px 40px var(--shadow);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: transform .12s ease, background-color .3s ease, color .3s ease, box-shadow .3s ease;
   }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .punch:active { transform: scale(.95); }
+  .punch.done {
+    background: var(--ok-soft);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 5px var(--ok);
+    cursor: default;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .punch { transition: none; }
+  }
 </style>
 </head>
 <body>
-<main class="app">
-  <h1>下班打卡确认</h1>
-
-  <section class="card" id="todayCard" aria-live="polite">
-    <div class="card-head">
-      <span id="dateLabel"></span>
-      <span class="badge" id="todayBadge"></span>
-    </div>
-    <p class="hint" id="statusHint"></p>
-    <p class="big-time" id="timeDisplay" hidden></p>
-    <button type="button" class="btn primary" id="markBtn">我刷完下班卡了</button>
-    <div class="actions" id="editRow" hidden>
-      <input type="time" id="editTimeInput" step="60" />
-      <button type="button" class="btn ghost" id="saveEditBtn">保存时间</button>
-      <button type="button" class="btn ghost" id="cancelEditBtn">取消</button>
-    </div>
-    <div class="actions" id="doneActions" hidden>
-      <button type="button" class="btn ghost" id="editBtn">改时间</button>
-      <button type="button" class="btn ghost danger" id="clearBtn">取消今天的记录</button>
-    </div>
-  </section>
-
-  <p class="stats" id="stats"></p>
-
-  <section class="card">
-    <div class="card-head"><h2>最近 30 天</h2></div>
-    <ul class="list" id="historyList"></ul>
-  </section>
-
-  <div class="tools">
-    <button type="button" class="btn ghost" id="backfillBtn">补记其他日期</button>
-    <button type="button" class="btn ghost" id="exportBtn">导出备份</button>
-    <button type="button" class="btn ghost" id="importBtn">导入备份</button>
-    <input type="file" id="importFile" accept="application/json,.json" hidden />
-  </div>
-</main>
-
-<dialog id="editor">
-  <form id="editorForm">
-    <h2 id="editorTitle">记录下班打卡</h2>
-    <div class="field">
-      <label for="editorDate">日期</label>
-      <input type="date" id="editorDate" required />
-    </div>
-    <div class="field">
-      <label for="editorTime">刷卡时间</label>
-      <input type="time" id="editorTime" step="60" required />
-    </div>
-    <div class="dialog-actions">
-      <button type="submit" class="btn primary" id="editorSaveBtn">保存</button>
-      <button type="button" class="btn ghost" id="editorCancelBtn">取消</button>
-      <button type="button" class="btn ghost danger" id="editorDeleteBtn">删除记录</button>
-    </div>
-  </form>
-</dialog>
-
-<div class="toast" id="toast"></div>
+  <button type="button" class="punch" id="punch" aria-live="polite">打卡</button>
 
 <script>
 (function () {
   'use strict';
 
-  var STORE_KEY = 'clockout.v1';
-  var WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
-  var records = {};
-  var editingKey = null;
+  var KEY = 'clockOut.day.v1';
+  var button = document.getElementById('punch');
   var renderedDay = null;
 
-  var $ = function (id) { return document.getElementById(id); };
   var pad = function (n) { return String(n).padStart(2, '0'); };
-
-  function dateKey(d) {
+  function todayKey() {
+    var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
-  function todayKey() { return dateKey(new Date()); }
-  function parseKey(key) {
-    var p = key.split('-').map(Number);
-    return new Date(p[0], p[1] - 1, p[2]);
-  }
-  function nowTime() {
-    var d = new Date();
-    return pad(d.getHours()) + ':' + pad(d.getMinutes());
-  }
-  function dateLabel(d, withYear) {
-    var s = d.getMonth() + 1 + '月' + d.getDate() + '日 周' + WEEKDAYS[d.getDay()];
-    return withYear ? d.getFullYear() + '年' + s : s;
-  }
 
-  var storageAvailable = (function () {
+  var storageOk = (function () {
     try {
       localStorage.setItem('__probe__', '1');
       localStorage.removeItem('__probe__');
@@ -268,279 +98,58 @@
     }
   })();
 
-  function sanitize(raw) {
-    if (!raw || typeof raw !== 'object') return null;
-    var src = raw.records;
-    if (!src || typeof src !== 'object') return null;
-    var out = {};
-    Object.keys(src).forEach(function (key) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
-      var rec = src[key];
-      if (!rec || typeof rec.time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(rec.time)) return;
-      out[key] = { time: rec.time };
-    });
-    return out;
-  }
-
-  function load() {
-    if (!storageAvailable) return;
+  function readState() {
+    if (!storageOk) return null;
     try {
-      var raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return;
-      var parsed = sanitize(JSON.parse(raw));
-      if (parsed) records = parsed;
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (typeof parsed.date !== 'string' || parsed.done !== true) return null;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) return null;
+      return parsed;
     } catch (e) {
-      console.warn('读取本地记录失败', e);
+      return null;
     }
   }
 
-  function save() {
-    if (!storageAvailable) {
-      toast('浏览器禁止了本地存储，记录无法保存');
-      return;
-    }
+  function writeDone(dateKey) {
+    if (!storageOk) return false;
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, records: records }));
+      localStorage.setItem(KEY, JSON.stringify({ date: dateKey, done: true }));
+      return true;
     } catch (e) {
-      toast('保存失败，存储空间可能已满');
+      return false;
     }
   }
 
-  var toastTimer = null;
-  function toast(msg) {
-    var el = $('toast');
-    el.textContent = msg;
-    el.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
-  }
-
-  function renderToday() {
-    var key = todayKey();
-    var rec = records[key];
-    var card = $('todayCard');
-    $('dateLabel').textContent = dateLabel(new Date(), true);
-    card.classList.toggle('is-done', !!rec);
-
-    if (rec) {
-      $('todayBadge').textContent = '已打卡';
-      $('statusHint').textContent = '今天已经登记过下班打卡';
-      var timeEl = $('timeDisplay');
-      timeEl.textContent = rec.time;
-      timeEl.hidden = false;
-      $('markBtn').hidden = true;
-      $('doneActions').hidden = false;
-      $('editRow').hidden = true;
-    } else {
-      $('todayBadge').textContent = '未打卡';
-      $('statusHint').textContent = '今天还没有下班打卡记录 —— 如果已经刷过卡，点下面的按钮登记一下。';
-      $('timeDisplay').hidden = true;
-      $('markBtn').hidden = false;
-      $('doneActions').hidden = true;
-      $('editRow').hidden = true;
-    }
-  }
-
-  function renderStats() {
-    var now = new Date();
-    var prefix = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-';
-    var count = Object.keys(records).filter(function (k) { return k.indexOf(prefix) === 0; }).length;
-    var total = Object.keys(records).length;
-    $('stats').textContent = '本月已登记 ' + count + ' 天 · 累计 ' + total + ' 天';
-  }
-
-  function renderHistory() {
-    var list = $('historyList');
-    list.textContent = '';
-    var base = new Date();
-    var today = todayKey();
-    for (var i = 0; i < 30; i++) {
-      var d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
-      var key = dateKey(d);
-      var rec = records[key];
-
-      var li = document.createElement('li');
-      li.className = 'row' + (key === today ? ' today' : '');
-
-      var label = document.createElement('span');
-      label.className = 'row-date';
-      label.textContent = i === 0 ? '今天' : i === 1 ? '昨天' : dateLabel(d, d.getFullYear() !== base.getFullYear());
-      li.appendChild(label);
-
-      var state = document.createElement('span');
-      state.className = 'row-state' + (rec ? '' : ' muted');
-      state.textContent = rec ? rec.time : '未记录';
-      li.appendChild(state);
-
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'row-btn';
-      btn.textContent = rec ? '修改' : '补记';
-      (function (k) {
-        btn.addEventListener('click', function () { openEditor(k); });
-      })(key);
-      li.appendChild(btn);
-
-      list.appendChild(li);
-    }
+  function isDoneToday() {
+    var state = readState();
+    return !!state && state.date === todayKey();
   }
 
   function render() {
     renderedDay = todayKey();
-    renderToday();
-    renderStats();
-    renderHistory();
+    var done = isDoneToday();
+    button.textContent = done ? '已打卡' : '打卡';
+    button.classList.toggle('done', done);
   }
 
-  function openEditor(key) {
-    editingKey = key;
-    var rec = records[key];
-    $('editorDate').value = key;
-    $('editorDate').max = todayKey();
-    $('editorTime').value = rec ? rec.time : nowTime();
-    $('editorDeleteBtn').hidden = !rec;
-    $('editorTitle').textContent = key === todayKey() ? '记录今天的下班卡' : '记录下班卡';
-    var dialog = $('editor');
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
-  }
-
-  function closeEditor() {
-    var dialog = $('editor');
-    if (typeof dialog.close === 'function') dialog.close();
-    else dialog.removeAttribute('open');
-    editingKey = null;
-  }
-
-  // ---- 今天卡片 ----
-  $('markBtn').addEventListener('click', function () {
-    var key = todayKey();
-    records[key] = { time: nowTime() };
-    save();
+  button.addEventListener('click', function () {
+    if (isDoneToday()) return;
+    writeDone(todayKey());
     render();
-    toast('已登记今天下班卡 ' + records[key].time);
   });
 
-  $('editBtn').addEventListener('click', function () {
-    var key = todayKey();
-    var rec = records[key];
-    $('editTimeInput').value = rec ? rec.time : nowTime();
-    $('editRow').hidden = false;
-    $('doneActions').hidden = true;
-  });
-
-  $('cancelEditBtn').addEventListener('click', function () {
-    $('editRow').hidden = true;
-    $('doneActions').hidden = false;
-  });
-
-  $('saveEditBtn').addEventListener('click', function () {
-    var value = $('editTimeInput').value;
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
-      toast('请填写有效的刷卡时间');
-      return;
-    }
-    var key = todayKey();
-    if (!records[key]) records[key] = { time: value };
-    else records[key].time = value;
-    save();
-    render();
-    toast('时间已改为 ' + value);
-  });
-
-  $('clearBtn').addEventListener('click', function () {
-    var key = todayKey();
-    if (!records[key]) return;
-    if (!confirm('确认取消今天（' + dateLabel(new Date(), false) + ' ' + records[key].time + '）的打卡记录？')) return;
-    delete records[key];
-    save();
-    render();
-    toast('已取消今天的记录');
-  });
-
-  // ---- 编辑器 ----
-  $('editorForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var dateValue = $('editorDate').value;
-    var timeValue = $('editorTime').value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) { toast('请选择日期'); return; }
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(timeValue)) { toast('请填写有效的刷卡时间'); return; }
-    if (dateValue > todayKey()) { toast('不能记录未来的日期'); return; }
-    records[dateValue] = { time: timeValue };
-    if (editingKey && editingKey !== dateValue) delete records[editingKey];
-    save();
-    var wasToday = dateValue === todayKey();
-    closeEditor();
-    render();
-    toast(wasToday ? '已登记今天下班卡 ' + timeValue : '已记录 ' + dateLabel(parseKey(dateValue), false) + ' ' + timeValue);
-  });
-
-  $('editorCancelBtn').addEventListener('click', closeEditor);
-
-  $('editorDeleteBtn').addEventListener('click', function () {
-    if (!editingKey || !records[editingKey]) { closeEditor(); return; }
-    if (!confirm('确认删除 ' + dateLabel(parseKey(editingKey), false) + ' 的打卡记录？')) return;
-    delete records[editingKey];
-    save();
-    closeEditor();
-    render();
-    toast('记录已删除');
-  });
-
-  // ---- 工具 ----
-  $('backfillBtn').addEventListener('click', function () {
-    var d = new Date();
-    d.setDate(d.getDate() - 1);
-    openEditor(dateKey(d));
-  });
-
-  $('exportBtn').addEventListener('click', function () {
-    var payload = { app: 'clock-out', version: 1, exportedAt: new Date().toISOString(), records: records };
-    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = 'clock-out-' + dateKey(new Date()) + '.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    toast('已导出 ' + Object.keys(records).length + ' 条记录');
-  });
-
-  $('importBtn').addEventListener('click', function () { $('importFile').click(); });
-
-  $('importFile').addEventListener('change', function (e) {
-    var file = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      var incoming = null;
-      try { incoming = sanitize(JSON.parse(String(reader.result))); } catch (err) { incoming = null; }
-      if (!incoming) { toast('这个文件不是有效的备份'); return; }
-      var added = 0, replaced = 0;
-      Object.keys(incoming).forEach(function (k) {
-        if (records[k]) replaced++;
-        else added++;
-        records[k] = incoming[k];
-      });
-      save();
-      render();
-      toast('导入完成：新增 ' + added + ' 条，覆盖 ' + replaced + ' 条');
-    };
-    reader.onerror = function () { toast('文件读取失败'); };
-    reader.readAsText(file);
-  });
-
-  // ---- 启动 ----
-  load();
   render();
-  if (!storageAvailable) toast('浏览器禁止了本地存储，记录无法保存');
 
   setInterval(function () {
     if (todayKey() !== renderedDay) render();
   }, 30000);
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && todayKey() !== renderedDay) render();
+  });
 
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
