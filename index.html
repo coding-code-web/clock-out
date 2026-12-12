@@ -145,6 +145,11 @@
       0 1px 0 #595d54,
       inset 0 .23em .46em #050705;
   }
+  .board__screen > span {
+    display: grid;
+    gap: .34em;
+    perspective: 9.4em;
+  }
   .board__screen i {
     position: relative;
     display: block;
@@ -152,7 +157,6 @@
     border-radius: 50%;
     background: var(--dot);
     transform-style: preserve-3d;
-    transform: perspective(6.9em) rotateX(0deg);
     transition: transform 240ms ease-in-out;
     transition-delay: calc((22 - var(--col)) * 9ms);
   }
@@ -169,7 +173,7 @@
   .board__screen i.is-off::before { background: linear-gradient(150deg, var(--peach-a), var(--peach-b)); }
   .board__screen i.is-on::after { background: linear-gradient(150deg, var(--lime-a), var(--lime-b)); }
   .board input:checked + .board__face .board__screen i {
-    transform: perspective(6.9em) rotateX(180deg);
+    transform: rotateX(180deg);
     transition-delay: calc(var(--col) * 9ms);
   }
   .board__foot {
@@ -274,14 +278,16 @@
     var onMask = mask('ON');
     var offMask = mask('OFF');
     var frag = document.createDocumentFragment();
-    for (var r = 0; r < ROWS; r++) {
-      for (var c = 0; c < COLS; c++) {
+    for (var c = 0; c < COLS; c++) {
+      var col = document.createElement('span');
+      col.style.setProperty('--col', c);
+      for (var r = 0; r < ROWS; r++) {
         var dot = document.createElement('i');
         if (offMask[r][c]) dot.classList.add('is-off');
         if (onMask[r][c]) dot.classList.add('is-on');
-        dot.style.setProperty('--col', c);
-        frag.appendChild(dot);
+        col.appendChild(dot);
       }
+      frag.appendChild(col);
     }
     document.getElementById('screen').appendChild(frag);
   })();
