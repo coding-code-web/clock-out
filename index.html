@@ -16,7 +16,6 @@
   :root {
     color-scheme: light dark;
     --page: #e8e8e8;
-    --page-off: #f7e6d5;
     --edge: #555953;
     --card-1: #414440;
     --card-2: #282b29;
@@ -39,7 +38,6 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #16181a;
-      --page-off: #2a1e16;
     }
   }
   body {
@@ -53,7 +51,6 @@
     padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
     overflow: hidden;
   }
-  body.is-off { background: var(--page-off); }
 
   /* ——— 翻点牌 ——— */
   .board {
@@ -410,7 +407,6 @@
 
   function applyState(off, animate) {
     input.checked = !off;
-    document.body.classList.toggle('is-off', off);
 
     if (animate) {
       animateTo(!off);
