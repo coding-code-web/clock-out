@@ -118,11 +118,7 @@
       0 0 .7em rgba(215, 238, 121, .38);
   }
   .board__screen {
-    --stagger: 9ms;
-    --flip: 240ms;
-    display: grid;
-    grid-template-columns: repeat(23, minmax(0, 1fr));
-    gap: .34em;
+    display: block;
     padding: 1em .95em;
     border: 1px solid #171916;
     border-radius: .7em;
@@ -131,37 +127,10 @@
       0 1px 0 #595d54,
       inset 0 .23em .46em #050705;
   }
-  .board__screen > span {
-    display: grid;
-    gap: .34em;
-    perspective: 9.4em;
-  }
-  .board__screen i {
-    position: relative;
+  .board__dots {
     display: block;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--dot);
-    transform-style: preserve-3d;
-    transition: transform var(--flip) ease-in-out;
-    transition-delay: calc((22 - var(--col)) * var(--stagger));
-  }
-  .board__screen i::before,
-  .board__screen i::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    -webkit-backface-visibility: hidden;
-    backface-visibility: hidden;
-    background: linear-gradient(155deg, var(--dot-a), var(--dot-b));
-  }
-  .board__screen i::after { transform: rotateX(180deg); }
-  .board__screen i.is-off::before { background: linear-gradient(150deg, var(--peach-a), var(--peach-b)); }
-  .board__screen i.is-on::after { background: linear-gradient(150deg, var(--lime-a), var(--lime-b)); }
-  .board input:checked + .board__face .board__screen i {
-    transform: rotateX(180deg);
-    transition-delay: calc(var(--col) * var(--stagger));
+    width: 100%;
+    height: 0;
   }
   .board__foot {
     display: flex;
@@ -199,16 +168,9 @@
   }
   .board input:checked + .board__face .board__lever::after { transform: translateX(1.87em); }
 
-  @media (max-width: 560px) {
-    /* 小屏上 161 个 3D 元素逐帧重绘很吃 GPU，压缩整段动画的时间窗口 */
-    .board__screen {
-      --stagger: 6ms;
-      --flip: 190ms;
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     .board__led, .board__tag { transition: none; }
-    .board__screen i, .board__lever::after { transition: none !important; }
+    .board__lever::after { transition: none !important; }
   }
   @media (forced-colors: active) {
     .board__screen, .board__led, .board__lever {
@@ -225,7 +187,9 @@
     <input type="checkbox" id="duty" role="switch" aria-label="Duty" checked />
     <span class="board__face" aria-hidden="true">
       <span class="board__head"><b>Work</b><span class="board__led"></span></span>
-      <span class="board__screen" id="screen"></span>
+      <span class="board__screen">
+        <canvas class="board__dots" id="dots"></canvas>
+      </span>
       <span class="board__foot">
         <span class="board__tag board__tag--off">OFF</span>
         <span class="board__lever"></span>
@@ -266,23 +230,125 @@
     return cells;
   }
 
-  (function buildBoard() {
-    var onMask = mask('ON');
-    var offMask = mask('OFF');
-    var frag = document.createDocumentFragment();
+  var onMask = mask('ON');
+  var offMask = mask('OFF');
+
+  var FLIP = 240;        // 单点翻牌时长 ms
+  var STAGGER = 9;       // 逐列错开 ms
+  var GAP_RATIO = 0.34;  // 点间距 / 字号
+  var PERSPECTIVE = 7.2; // 透视距离 = 点距 × 7.2
+
+  var canvas = document.getElementById('dots');
+  var ctx = canvas.getContext('2d');
+
+  var angles = [];
+  var geo = { width: 0, height: 0, radius: 0, cell: 0, gap: 0 };
+  var paint = null;
+  var raf = 0;
+
+  for (var n = 0; n < COLS * ROWS; n++) angles.push(0);
+
+  function gradient(a, b) {
+    var g = ctx.createLinearGradient(0, 0, geo.cell * .62, geo.cell);
+    g.addColorStop(0, a);
+    g.addColorStop(1, b);
+    return g;
+  }
+
+  function layout() {
+    var em = parseFloat(getComputedStyle(document.querySelector('.board')).fontSize) || 13;
+    var width = canvas.clientWidth;
+    if (!width) return;
+
+    var gap = em * GAP_RATIO;
+    var cell = (width - gap * (COLS - 1)) / COLS;
+    var height = cell * ROWS + gap * (ROWS - 1);
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+
+    canvas.style.height = height + 'px';
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    geo = { width: width, height: height, radius: cell / 2, cell: cell, gap: gap };
+
+    var cs = getComputedStyle(document.documentElement);
+    var v = function (name) { return cs.getPropertyValue(name).trim(); };
+    paint = {
+      dark: gradient(v('--dot-a'), v('--dot-b')),
+      lime: gradient(v('--lime-a'), v('--lime-b')),
+      peach: gradient(v('--peach-a'), v('--peach-b'))
+    };
+
+    draw();
+  }
+
+  function draw() {
+    var r = geo.radius;
+    var pitch = geo.cell + geo.gap;
+    var centerY = (ROWS - 1) * pitch / 2;
+    var persp = pitch * PERSPECTIVE;
+
+    ctx.clearRect(0, 0, geo.width, geo.height);
+
     for (var c = 0; c < COLS; c++) {
-      var col = document.createElement('span');
-      col.style.setProperty('--col', c);
-      for (var r = 0; r < ROWS; r++) {
-        var dot = document.createElement('i');
-        if (offMask[r][c]) dot.classList.add('is-off');
-        if (onMask[r][c]) dot.classList.add('is-on');
-        col.appendChild(dot);
+      var x = c * pitch + r;
+      for (var row = 0; row < ROWS; row++) {
+        var y = row * pitch + r;
+        var angle = angles[row * COLS + c];
+        // 同一列里上下位置看到的倾角不同，就是原来那种斜着翻的观感
+        var fan = Math.atan2(centerY - y, persp) * 180 / Math.PI * Math.sin(angle * Math.PI / 180);
+        var tilt = angle + fan;
+        var back = tilt > 90;
+        var squash = Math.abs(Math.cos(tilt * Math.PI / 180));
+
+        ctx.save();
+        ctx.translate(x - r, y - r);
+        ctx.beginPath();
+        ctx.ellipse(r, r, r, Math.max(r * squash, .5), 0, 0, Math.PI * 2);
+        ctx.fillStyle = back
+          ? (onMask[row][c] ? paint.lime : paint.dark)
+          : (offMask[row][c] ? paint.peach : paint.dark);
+        ctx.fill();
+        ctx.restore();
       }
-      frag.appendChild(col);
     }
-    document.getElementById('screen').appendChild(frag);
-  })();
+  }
+
+  function animateTo(on) {
+    var to = on ? 180 : 0;
+    var from = angles.slice();
+    var start = 0;
+    cancelAnimationFrame(raf);
+
+    if (prefersReducedMotion()) {
+      for (var i = 0; i < angles.length; i++) angles[i] = to;
+      draw();
+      return;
+    }
+
+    function frame(now) {
+      if (!start) start = now;
+      var elapsed = now - start;
+      var running = false;
+
+      for (var c = 0; c < COLS; c++) {
+        var k = (elapsed - STAGGER * (on ? c : COLS - 1 - c)) / FLIP;
+        if (k < 1) running = true;
+        k = k < 0 ? 0 : k > 1 ? 1 : k;
+        var eased = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        for (var row = 0; row < ROWS; row++) {
+          var idx = row * COLS + c;
+          angles[idx] = from[idx] + (to - from[idx]) * eased;
+        }
+      }
+
+      draw();
+      if (running) raf = requestAnimationFrame(frame);
+    }
+
+    raf = requestAnimationFrame(frame);
+  }
 
   var KEY = 'clockOut.day.v1';
 
@@ -293,6 +359,9 @@
   function todayKey() {
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   var storageOk = (function () {
@@ -339,14 +408,21 @@
     } catch (e) {}
   }
 
-  function applyState(off) {
+  function applyState(off, animate) {
     input.checked = !off;
     document.body.classList.toggle('is-off', off);
+
+    if (animate) {
+      animateTo(!off);
+      return;
+    }
+    for (var i = 0; i < angles.length; i++) angles[i] = off ? 0 : 180;
+    draw();
   }
 
-  function render() {
+  function render(animate) {
     renderedDay = todayKey();
-    applyState(isOffToday());
+    applyState(isOffToday(), animate);
   }
 
   input.addEventListener('change', function () {
@@ -355,20 +431,27 @@
     } else {
       writeOff(todayKey());
     }
-    applyState(!input.checked);
+    applyState(!input.checked, true);
     if (navigator.vibrate) {
       try { navigator.vibrate(8); } catch (e) {}
     }
   });
 
-  render();
+  var resizeTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layout, 150);
+  });
+
+  layout();
+  render(false);
 
   setInterval(function () {
-    if (todayKey() !== renderedDay) render();
+    if (todayKey() !== renderedDay) render(true);
   }, 30000);
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && todayKey() !== renderedDay) render();
+    if (!document.hidden && todayKey() !== renderedDay) render(true);
   });
 
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
