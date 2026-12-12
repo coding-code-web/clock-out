@@ -15,20 +15,24 @@
   :root {
     color-scheme: light dark;
     --bg: #f3f4f6;
-    --ok: #16a34a;
-    --ok-deep: #15803d;
-    --ok-soft: #dcfce7;
-    --ink: #14532d;
-    --shadow: rgba(22, 163, 74, .30);
+    --bg-done: #bbf7d0;
+    --btn: #16a34a;
+    --btn-ink: #ffffff;
+    --btn-shadow: rgba(22, 163, 74, .32);
+    --btn-done: #ffffff;
+    --btn-done-ink: #15803d;
+    --btn-done-ring: #16a34a;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0f172a;
-      --ok: #22c55e;
-      --ok-deep: #16a34a;
-      --ok-soft: #14532d;
-      --ink: #dcfce7;
-      --shadow: rgba(34, 197, 94, .25);
+      --bg-done: #14532d;
+      --btn: #22c55e;
+      --btn-ink: #062b16;
+      --btn-shadow: rgba(34, 197, 94, .26);
+      --btn-done: #052e16;
+      --btn-done-ink: #86efac;
+      --btn-done-ring: #22c55e;
     }
   }
   body {
@@ -42,7 +46,27 @@
     padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
     overflow: hidden;
   }
+  body.done { background: var(--bg-done); }
+
+  .ripple {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: var(--bg-done);
+    transform: translate(-50%, -50%) scale(0);
+    transition: transform 850ms cubic-bezier(.45, .05, .35, 1);
+    will-change: transform;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .ripple.covered { transform: translate(-50%, -50%) scale(1); }
+
   .punch {
+    position: relative;
+    z-index: 1;
     width: min(74vw, 72vh, 340px);
     aspect-ratio: 1;
     border-radius: 50%;
@@ -51,27 +75,30 @@
     font-size: clamp(34px, 11vw, 52px);
     font-weight: 700;
     letter-spacing: .04em;
-    color: #fff;
-    background: var(--ok);
-    box-shadow: 0 16px 40px var(--shadow);
+    color: var(--btn-ink);
+    background: var(--btn);
+    box-shadow: 0 16px 40px var(--btn-shadow);
     cursor: pointer;
     display: grid;
     place-items: center;
-    transition: transform .12s ease, background-color .3s ease, color .3s ease, box-shadow .3s ease;
+    transition: transform .12s ease, background-color .45s ease, color .45s ease, box-shadow .45s ease;
   }
   .punch:active { transform: scale(.95); }
   .punch.done {
-    background: var(--ok-soft);
-    color: var(--ink);
-    box-shadow: inset 0 0 0 5px var(--ok);
+    background: var(--btn-done);
+    color: var(--btn-done-ink);
+    box-shadow: inset 0 0 0 5px var(--btn-done-ring), 0 10px 30px rgba(0, 0, 0, .08);
     cursor: default;
   }
+  .punch:focus-visible { outline: 3px solid var(--btn-done-ring); outline-offset: 6px; }
+
   @media (prefers-reduced-motion: reduce) {
-    .punch { transition: none; }
+    .ripple, .punch { transition: none; }
   }
 </style>
 </head>
 <body>
+  <div class="ripple" id="ripple" aria-hidden="true"></div>
   <button type="button" class="punch" id="punch" aria-live="polite">打卡</button>
 
 <script>
@@ -80,12 +107,16 @@
 
   var KEY = 'clockOut.day.v1';
   var button = document.getElementById('punch');
+  var ripple = document.getElementById('ripple');
   var renderedDay = null;
 
   var pad = function (n) { return String(n).padStart(2, '0'); };
   function todayKey() {
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   var storageOk = (function () {
@@ -128,27 +159,87 @@
     return !!state && state.date === todayKey();
   }
 
-  function render() {
+  // 波纹的圆心贴在按钮中心，直径取"到最远屏幕角"的两倍，保证任何窗口比例都能铺满。
+  function sizeRipple() {
+    var rect = button.getBoundingClientRect();
+    var cx = rect.left + rect.width / 2;
+    var cy = rect.top + rect.height / 2;
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    var far = Math.max(
+      Math.hypot(cx, cy),
+      Math.hypot(w - cx, cy),
+      Math.hypot(cx, h - cy),
+      Math.hypot(w - cx, h - cy)
+    );
+    var d = Math.ceil(far * 2 * 1.06);
+    ripple.style.width = d + 'px';
+    ripple.style.height = d + 'px';
+    ripple.style.left = cx + 'px';
+    ripple.style.top = cy + 'px';
+  }
+
+  function setCovered(covered, animate) {
+    sizeRipple();
+    if (!animate) {
+      ripple.style.transition = 'none';
+      ripple.classList.toggle('covered', covered);
+      void ripple.offsetWidth;
+      ripple.style.transition = '';
+      return;
+    }
+    ripple.classList.toggle('covered', covered);
+  }
+
+  ripple.addEventListener('transitionend', function (e) {
+    if (e.propertyName !== 'transform') return;
+    if (ripple.classList.contains('covered')) document.body.classList.add('done');
+  });
+
+  function render(animate) {
     renderedDay = todayKey();
     var done = isDoneToday();
+    var motion = !!animate && !prefersReducedMotion();
+
     button.textContent = done ? '已打卡' : '打卡';
     button.classList.toggle('done', done);
+
+    if (done) {
+      if (!motion) document.body.classList.add('done');
+      setCovered(true, motion);
+    } else {
+      document.body.classList.remove('done');
+      setCovered(false, motion);
+    }
   }
 
   button.addEventListener('click', function () {
     if (isDoneToday()) return;
     writeDone(todayKey());
-    render();
+    button.textContent = '已打卡';
+    button.classList.add('done');
+    if (prefersReducedMotion()) {
+      document.body.classList.add('done');
+      setCovered(true, false);
+    } else {
+      setCovered(true, true);
+    }
   });
 
-  render();
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { sizeRipple(); }, 120);
+  });
+
+  render(false);
 
   setInterval(function () {
-    if (todayKey() !== renderedDay) render();
+    if (todayKey() !== renderedDay) render(true);
   }, 30000);
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && todayKey() !== renderedDay) render();
+    if (!document.hidden && todayKey() !== renderedDay) render(true);
   });
 
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
