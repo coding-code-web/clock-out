@@ -134,6 +134,8 @@
       0 0 .7em rgba(215, 238, 121, .38);
   }
   .board__screen {
+    --stagger: 9ms;
+    --flip: 240ms;
     display: grid;
     grid-template-columns: repeat(23, minmax(0, 1fr));
     gap: .34em;
@@ -157,8 +159,8 @@
     border-radius: 50%;
     background: var(--dot);
     transform-style: preserve-3d;
-    transition: transform 240ms ease-in-out;
-    transition-delay: calc((22 - var(--col)) * 9ms);
+    transition: transform var(--flip) ease-in-out;
+    transition-delay: calc((22 - var(--col)) * var(--stagger));
   }
   .board__screen i::before,
   .board__screen i::after {
@@ -166,6 +168,7 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
+    -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
     background: linear-gradient(155deg, var(--dot-a), var(--dot-b));
   }
@@ -174,7 +177,7 @@
   .board__screen i.is-on::after { background: linear-gradient(150deg, var(--lime-a), var(--lime-b)); }
   .board input:checked + .board__face .board__screen i {
     transform: rotateX(180deg);
-    transition-delay: calc(var(--col) * 9ms);
+    transition-delay: calc(var(--col) * var(--stagger));
   }
   .board__foot {
     display: flex;
@@ -212,6 +215,14 @@
   }
   .board input:checked + .board__face .board__lever::after { transform: translateX(1.87em); }
 
+  @media (max-width: 560px) {
+    /* 小屏上 161 个 3D 元素逐帧重绘很吃 GPU，压缩整段动画的时间窗口 */
+    .board__screen {
+      --stagger: 6ms;
+      --flip: 190ms;
+    }
+    .ripple { transition-duration: 620ms; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .ripple, .board__led, .board__tag { transition: none; }
     .board__screen i, .board__lever::after { transition: none !important; }
