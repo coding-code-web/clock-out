@@ -55,22 +55,6 @@
   }
   body.is-off { background: var(--page-off); }
 
-  .ripple {
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    width: 0;
-    height: 0;
-    border-radius: 50%;
-    background: var(--page-off);
-    transform: translate(-50%, -50%) scale(0);
-    transition: transform 850ms cubic-bezier(.45, .05, .35, 1);
-    will-change: transform;
-    z-index: 0;
-    pointer-events: none;
-  }
-  .ripple.covered { transform: translate(-50%, -50%) scale(1); }
-
   /* ——— 翻点牌 ——— */
   .board {
     position: relative;
@@ -221,10 +205,9 @@
       --stagger: 6ms;
       --flip: 190ms;
     }
-    .ripple { transition-duration: 620ms; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ripple, .board__led, .board__tag { transition: none; }
+    .board__led, .board__tag { transition: none; }
     .board__screen i, .board__lever::after { transition: none !important; }
   }
   @media (forced-colors: active) {
@@ -238,8 +221,6 @@
 </style>
 </head>
 <body>
-  <div class="ripple" id="ripple" aria-hidden="true"></div>
-
   <label class="board">
     <input type="checkbox" id="duty" role="switch" aria-label="Duty" checked />
     <span class="board__face" aria-hidden="true">
@@ -305,18 +286,13 @@
 
   var KEY = 'clockOut.day.v1';
 
-  var boardEl = document.querySelector('.board');
   var input = document.getElementById('duty');
-  var ripple = document.getElementById('ripple');
   var renderedDay = null;
 
   var pad = function (n) { return String(n).padStart(2, '0'); };
   function todayKey() {
     var d = new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  }
-  function prefersReducedMotion() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   var storageOk = (function () {
@@ -363,62 +339,14 @@
     } catch (e) {}
   }
 
-  function sizeRipple() {
-    var rect = boardEl.getBoundingClientRect();
-    var cx = rect.left + rect.width / 2;
-    var cy = rect.top + rect.height / 2;
-    var w = window.innerWidth;
-    var h = window.innerHeight;
-    var far = Math.max(
-      Math.hypot(cx, cy),
-      Math.hypot(w - cx, cy),
-      Math.hypot(cx, h - cy),
-      Math.hypot(w - cx, h - cy)
-    );
-    var d = Math.ceil(far * 2 * 1.06);
-    ripple.style.width = d + 'px';
-    ripple.style.height = d + 'px';
-    ripple.style.left = cx + 'px';
-    ripple.style.top = cy + 'px';
-  }
-
-  function setCovered(covered, animate) {
-    sizeRipple();
-    if (!animate) {
-      ripple.style.transition = 'none';
-      ripple.classList.toggle('covered', covered);
-      void ripple.offsetWidth;
-      ripple.style.transition = '';
-      return;
-    }
-    ripple.classList.toggle('covered', covered);
-  }
-
-  ripple.addEventListener('transitionend', function (e) {
-    if (e.propertyName !== 'transform') return;
-    if (ripple.classList.contains('covered')) document.body.classList.add('is-off');
-  });
-
-  function applyState(off, animate) {
-    var motion = !!animate && !prefersReducedMotion();
+  function applyState(off) {
     input.checked = !off;
-
-    if (off) {
-      // 进入 Off：先让新颜色从中心铺出去，铺满后再换页面底色
-      ripple.style.background = getComputedStyle(document.body)
-        .getPropertyValue('--page-off').trim();
-      setCovered(true, motion);
-      if (!motion) document.body.classList.add('is-off');
-    } else {
-      // 回到 On：页面底色立刻变回，波纹收缩把旧色带走
-      document.body.classList.remove('is-off');
-      setCovered(false, motion);
-    }
+    document.body.classList.toggle('is-off', off);
   }
 
-  function render(animate) {
+  function render() {
     renderedDay = todayKey();
-    applyState(isOffToday(), animate);
+    applyState(isOffToday());
   }
 
   input.addEventListener('change', function () {
@@ -427,26 +355,20 @@
     } else {
       writeOff(todayKey());
     }
-    applyState(!input.checked, true);
+    applyState(!input.checked);
     if (navigator.vibrate) {
       try { navigator.vibrate(8); } catch (e) {}
     }
   });
 
-  var resizeTimer = null;
-  window.addEventListener('resize', function () {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(sizeRipple, 120);
-  });
-
-  render(false);
+  render();
 
   setInterval(function () {
-    if (todayKey() !== renderedDay) render(true);
+    if (todayKey() !== renderedDay) render();
   }, 30000);
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && todayKey() !== renderedDay) render(true);
+    if (!document.hidden && todayKey() !== renderedDay) render();
   });
 
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
