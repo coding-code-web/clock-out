@@ -88,7 +88,6 @@
     background: var(--btn-done);
     color: var(--btn-done-ink);
     box-shadow: inset 0 0 0 5px var(--btn-done-ring), 0 10px 30px rgba(0, 0, 0, .08);
-    cursor: default;
   }
   .punch:focus-visible { outline: 3px solid var(--btn-done-ring); outline-offset: 6px; }
 
@@ -106,6 +105,8 @@
   'use strict';
 
   var KEY = 'clockOut.day.v1';
+  // 测试期开关：true = 点一下切换一次（已打卡 → 打卡）。正式上线时改成 false，即恢复单向打卡。
+  var ALLOW_TOGGLE = true;
   var button = document.getElementById('punch');
   var ripple = document.getElementById('ripple');
   var renderedDay = null;
@@ -152,6 +153,13 @@
     } catch (e) {
       return false;
     }
+  }
+
+  function clearDone() {
+    if (!storageOk) return;
+    try {
+      localStorage.removeItem(KEY);
+    } catch (e) {}
   }
 
   function isDoneToday() {
@@ -214,15 +222,22 @@
   }
 
   button.addEventListener('click', function () {
-    if (isDoneToday()) return;
-    writeDone(todayKey());
-    button.textContent = '已打卡';
-    button.classList.add('done');
-    if (prefersReducedMotion()) {
-      document.body.classList.add('done');
-      setCovered(true, false);
+    var done = isDoneToday();
+    if (done && !ALLOW_TOGGLE) return;
+    var motion = !prefersReducedMotion();
+
+    if (done) {
+      clearDone();
+      button.textContent = '打卡';
+      button.classList.remove('done');
+      document.body.classList.remove('done');
+      setCovered(false, motion);
     } else {
-      setCovered(true, true);
+      writeDone(todayKey());
+      button.textContent = '已打卡';
+      button.classList.add('done');
+      if (!motion) document.body.classList.add('done');
+      setCovered(true, motion);
     }
   });
 
